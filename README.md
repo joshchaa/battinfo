@@ -6,9 +6,12 @@ macOS menu bar readout of live battery charging power against the adapter maximu
 
 ```
 brew tap joshchaa/tap
+brew trust joshchaa/tap
 brew install battinfo
 brew services start battinfo
 ```
+
+Homebrew 6 refuses to load formulae from third-party taps until they are trusted, hence the second line.
 
 ## Menu
 
@@ -30,6 +33,8 @@ Reads AppleSmartBattery from the IORegistry directly. One read per 5 seconds, ro
 PD is the negotiated USB-PD contract. If the adapter advertises a better profile than the one in use, a warning row appears, which usually means a cable or port limit.
 
 Health is NominalChargeCapacity over DesignCapacity, the same ratio Apple reports as Maximum Capacity.
+
+On battery, Full in becomes Empty in, computed as remaining charge over the current draw. This tracks what the machine is doing right now, so it moves around more than the smoothed estimate macOS shows.
 
 ## Uninstall
 

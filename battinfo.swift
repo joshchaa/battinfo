@@ -16,6 +16,7 @@ struct Reading {
     var full = false
 
     var minsToFull: Int?
+    var minsToEmpty: Int?
     var cycles: Int?
     var healthPct: Int?
     var tempC: Double?
@@ -59,6 +60,17 @@ func readBattery() -> Reading {
 
     // 65535 is the sentinel for "not yet estimated".
     if let t = p["AvgTimeToFull"] as? Int, t > 0, t < 65535 { r.minsToFull = t }
+
+    // Runtime left at the draw happening right now, rather than the smoothed
+    // average macOS shows. Falls back to Apple's figure when the draw is too
+    // small to divide by.
+    if !r.connected {
+        if let cap = p["AppleRawCurrentCapacity"] as? Int, let a = r.amps, a < -0.01 {
+            r.minsToEmpty = Int((Double(cap) / (abs(a) * 1000) * 60).rounded())
+        } else if let t = p["AvgTimeToEmpty"] as? Int, t > 0, t < 65535 {
+            r.minsToEmpty = t
+        }
+    }
     if let t = p["Temperature"] as? Int, t > 0 { r.tempC = Double(t) / 100 }
 
     // Apple computes Maximum Capacity the same way. It can exceed 100% on a
@@ -222,6 +234,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             pair(m, "Chg", chg, "Full in", "\(t) min")
         } else if r.held {
             pair(m, "Chg", chg, "", "held")
+        } else if let t = r.minsToEmpty {
+            pair(m, "Chg", chg, "Empty in", "\(t) min")
         } else {
             pair(m, "Chg", chg)
         }
@@ -260,6 +274,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         current    \(f(r.amps, "A", 2))
         charge     \(r.percent.map { "\($0) %" } ?? "n/a")\(r.held ? " (held)" : "")
         to full    \(r.minsToFull.map { "\($0) min" } ?? "n/a")
+        to empty   \(r.minsToEmpty.map { "\($0) min" } ?? "n/a")
         temp       \(f(r.tempC, "C"))
         health     \(r.healthPct.map { "\($0) %" } ?? "n/a")
         cycles     \(r.cycles.map(String.init) ?? "n/a")
